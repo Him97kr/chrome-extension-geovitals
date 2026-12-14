@@ -2,7 +2,7 @@
     "manifest_version": 3,
     "name": "GeoVitals - Country Insights on Hover",
     "version": "1.2.0",
-    "description": "Hover over any country name for instant demographics, visa requirements, currency rates, news, COVID stats and WHO alerts.",
+    "description": "Hover over any country for demographics, visas, currency, news, WHO alerts, and GeoPilot AI for trip briefs and outbreak insights.",
     "icons": {
         "16": "16.png",
         "32": "32.png",
