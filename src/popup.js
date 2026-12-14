@@ -1,4 +1,4 @@
-// popup.js — GeoVitals v1.1.7
+// popup.js — GeoVitals v1.2.0
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const toggleBtn = document.getElementById("toggleBtn");
@@ -153,4 +153,58 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       currentTab.textContent = "active tab";
     }
   }
+});
+
+// ── GeoPilot: open the side panel, "On this page" brief ──────────────────────
+const gpOpen = document.getElementById("gpOpen");
+const gpPage = document.getElementById("gpPage");
+const gpPageList = document.getElementById("gpPageList");
+const gpPageBrief = document.getElementById("gpPageBrief");
+let activeTabId = null;
+let pageInfo = null;
+
+// Opening the side panel must happen synchronously inside the click, so the tab id is cached up front.
+chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+  const tab = tabs[0];
+  if (!tab) return;
+  activeTabId = tab.id;
+  chrome.tabs.sendMessage(tab.id, { action: "getPageCountries" }, (res) => {
+    if (chrome.runtime.lastError || !res || !res.countries || !res.countries.length) return;
+    pageInfo = res;
+    res.countries.slice(0, 6).forEach((c) => {
+      const chip = document.createElement("span");
+      chip.className = "gp-page-chip";
+      chip.textContent = c.name;
+      gpPageList.appendChild(chip);
+    });
+    gpPage.hidden = false;
+  });
+});
+
+function openGeoPilotPanel() {
+  if (chrome.sidePanel && chrome.sidePanel.open && activeTabId != null) {
+    chrome.sidePanel.open({ tabId: activeTabId }).catch(() => { });
+  } else {
+    chrome.tabs.create({ url: chrome.runtime.getURL("sidepanel.html") });
+  }
+}
+
+gpOpen.addEventListener("click", () => {
+  openGeoPilotPanel();
+  window.close();
+});
+
+gpPageBrief.addEventListener("click", () => {
+  if (!pageInfo) return;
+  openGeoPilotPanel();
+  const names = pageInfo.countries.slice(0, 5).map((c) => c.name);
+  chrome.runtime.sendMessage(
+    {
+      action: "gpAsk",
+      message: `This page (${pageInfo.host}) mentions ${names.join(", ")}. Give me a short travel and health brief for each, and flag any active WHO outbreak alerts.`,
+      mode: "auto",
+      clientData: { page_host: pageInfo.host, countries_on_page: names },
+    },
+    () => window.close()
+  );
 });

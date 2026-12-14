@@ -589,3 +589,215 @@ async function getCurrencyData(baseISO2, destCountryName) {
   const rate = rates[destCur];
   return rate != null ? { rate, baseCur, destCur } : null;
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// GeoPilot AI agent (Google ADK, free tier) — chat is streamed here so an answer
+// keeps arriving (and is saved) even if the popup is closed mid-reply.
+// Popup <-> background talk over a long-lived port named "geopilot".
+// ═════════════════════════════════════════════════════════════════════════════
+const GEOPILOT_URL = "https://geopilot-6gim.onrender.com";
+const GP_KEY = "gpChat";
+const GP_MAX_MESSAGES = 30;
+const GP_TIMEOUT_MS = 120000; // covers a Render cold start (~30-60 s) plus the answer
+
+let gpChat = null; // { messages: [{role, text, error?, stopped?}], sessionId, pending, status }
+const gpPorts = new Set();
+let gpAbort = null;
+let gpFlushTimer = null;
+let gpLastSave = 0;
+let gpKeepAlive = null;
+
+async function gpLoad() {
+  if (gpChat) return gpChat;
+  let saved = null;
+  try {
+    saved = (await chrome.storage.session.get(GP_KEY))[GP_KEY];
+  } catch (_) { /* storage.session unavailable */ }
+  gpChat = saved || { messages: [], sessionId: null, pending: false, status: "" };
+  if (gpChat.pending && !gpAbort) {
+    // The service worker was restarted mid-reply — that stream is gone.
+    gpChat.pending = false;
+    gpChat.status = "";
+    const last = gpChat.messages[gpChat.messages.length - 1];
+    if (last && last.role === "assistant") last.error = last.error || "Reply was interrupted. Please ask again.";
+  }
+  return gpChat;
+}
+
+function gpPublish(force) {
+  if (!force && gpFlushTimer) return;
+  const run = () => {
+    gpFlushTimer = null;
+    for (const p of gpPorts) {
+      try { p.postMessage({ type: "state", chat: gpChat }); } catch (_) { gpPorts.delete(p); }
+    }
+    const now = Date.now();
+    if (force || now - gpLastSave > 500) {
+      gpLastSave = now;
+      chrome.storage.session.set({ [GP_KEY]: gpChat }).catch(() => { });
+    }
+  };
+  if (force) { clearTimeout(gpFlushTimer); run(); } else gpFlushTimer = setTimeout(run, 80);
+}
+
+function gpParseSSE(buffer) {
+  const parts = buffer.replace(/\r\n/g, "\n").split("\n\n");
+  const rest = parts.pop();
+  const events = [];
+  for (const block of parts) {
+    const data = [];
+    let name = "message";
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event:")) name = line.slice(6).trim();
+      else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+    }
+    if (!data.length) continue;
+    try {
+      const payload = JSON.parse(data.join("\n"));
+      events.push({ ...payload, type: payload.type || name });
+    } catch (_) { /* ignore malformed event */ }
+  }
+  return { events, rest };
+}
+
+async function gpBuildContext(clientData) {
+  const s = await chrome.storage.sync.get(["lastCountry", "baseCountryName"]);
+  const ctx = { source: "geovitals_extension" };
+  if (s.baseCountryName) ctx.traveller_passport_country = s.baseCountryName;
+  if (clientData) {
+    // Data the user was looking at when they clicked an action (tooltip / page).
+    // Sent only on an explicit click. Capped so the agent never gets a truncated JSON.
+    const json = JSON.stringify(clientData);
+    if (json.length <= 1600) ctx.client_data = clientData;
+  } else if (s.lastCountry && s.lastCountry.countryName) {
+    ctx.last_hovered_country = s.lastCountry.countryName;
+  }
+  return ctx;
+}
+
+async function gpSend(message, mode, clientData) {
+  const chat = await gpLoad();
+  message = String(message || "").trim().slice(0, 2000);
+  if (!message || chat.pending) return;
+
+  chat.messages.push({ role: "user", text: message }, { role: "assistant", text: "" });
+  chat.messages = chat.messages.slice(-GP_MAX_MESSAGES);
+  const reply = chat.messages[chat.messages.length - 1];
+  chat.pending = true;
+  chat.status = "Thinking…";
+  gpPublish(true);
+
+  const controller = new AbortController();
+  gpAbort = controller;
+  const timeout = setTimeout(() => controller.abort("timeout"), GP_TIMEOUT_MS);
+  const slow = setTimeout(() => {
+    if (chat.pending && !reply.text) { chat.status = "Waking up the server (free tier — can take ~30 s)…"; gpPublish(); }
+  }, 6000);
+  // Keeps the MV3 service worker alive during long silent waits (cold start).
+  clearInterval(gpKeepAlive);
+  gpKeepAlive = setInterval(() => chrome.runtime.getPlatformInfo(() => { }), 20000);
+
+  try {
+    const res = await fetch(`${GEOPILOT_URL}/chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message,
+        mode: ["auto", "trip", "health", "data"].includes(mode) ? mode : "auto",
+        session_id: chat.sessionId || undefined,
+        context: await gpBuildContext(clientData),
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new Error(res.status === 429 ? "Too many requests — wait a moment and try again." : `GeoPilot error (HTTP ${res.status}).`);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const handle = (ev) => {
+      if (ev.type === "session") chat.sessionId = ev.session_id;
+      else if (ev.type === "status") chat.status = ev.label || "Working…";
+      else if (ev.type === "delta") { chat.status = ""; reply.text += ev.text; }
+      else if (ev.type === "final") { if (!reply.text) reply.text = ev.text || ""; }
+      else if (ev.type === "error") reply.error = ev.message || "Something went wrong.";
+      gpPublish();
+    };
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parsed = gpParseSSE(buffer);
+      buffer = parsed.rest;
+      parsed.events.forEach(handle);
+    }
+    gpParseSSE(buffer + "\n\n").events.forEach(handle);
+  } catch (err) {
+    if (controller.signal.aborted && controller.signal.reason !== "timeout") reply.stopped = true;
+    else if (controller.signal.reason === "timeout") reply.error = "GeoPilot took too long to respond. Please try again.";
+    else reply.error = err.message || "Could not reach GeoPilot.";
+  } finally {
+    clearTimeout(timeout);
+    clearTimeout(slow);
+    clearInterval(gpKeepAlive);
+    gpAbort = null;
+    chat.pending = false;
+    chat.status = "";
+    gpPublish(true);
+  }
+}
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "geopilot") return;
+  gpPorts.add(port);
+  port.onDisconnect.addListener(() => gpPorts.delete(port));
+  port.onMessage.addListener(async (msg) => {
+    const chat = await gpLoad();
+    if (msg.type === "sync") {
+      port.postMessage({ type: "state", chat });
+    } else if (msg.type === "send") {
+      gpSend(msg.message, msg.mode);
+    } else if (msg.type === "stop") {
+      if (gpAbort) gpAbort.abort("user");
+    } else if (msg.type === "reset") {
+      if (gpAbort) gpAbort.abort("user");
+      gpChat = { messages: [], sessionId: null, pending: false, status: "" };
+      gpPublish(true);
+    }
+  });
+});
+
+
+// ─── GeoPilot: side panel + one-click asks from the tooltip / popup ───────────
+// The chat lives in the side panel (stays open while browsing). Tooltip chips and
+// the popup send {action: "gpAsk", message, mode, clientData}.
+function gpOpenPanel(tab) {
+  const fallback = () => chrome.tabs.create({ url: chrome.runtime.getURL("sidepanel.html") });
+  if (chrome.sidePanel && chrome.sidePanel.open && tab && tab.id != null) {
+    chrome.sidePanel.open({ tabId: tab.id }).catch(fallback);
+  } else {
+    fallback();
+  }
+}
+
+async function gpAsk({ message, mode, clientData }) {
+  const chat = await gpLoad();
+  if (chat.pending) return { ok: false, busy: true };
+  // Same question already answered in this conversation? Just show it (saves free-tier quota).
+  const m = chat.messages;
+  for (let i = 0; i < m.length - 1; i++) {
+    if (m[i].role === "user" && m[i].text === message && m[i + 1].text && !m[i + 1].error) {
+      return { ok: true, cached: true };
+    }
+  }
+  gpSend(message, mode, clientData);
+  return { ok: true };
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.action === "gpAsk") {
+    if (sender.tab) gpOpenPanel(sender.tab); // must run synchronously, inside the user gesture
+    gpAsk(msg).then(sendResponse);
+    return true;
+  }
+});

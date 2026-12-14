@@ -44,6 +44,10 @@
       z-index: 100;
     }
 
+    ::-webkit-scrollbar {
+      width: 10px;
+    }
+
     .container {
       padding: 20px;
       position: relative;
@@ -442,6 +446,54 @@
     .footer {
       animation-delay: 0.14s;
     }
+
+    /* GeoPilot launcher */
+    .gp-launch {
+      cursor: pointer;
+    }
+
+    .gp-launch .options-card-label {
+      color: var(--accent-on);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .gp-page {
+      margin-top: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .gp-page-label {
+      font-size: 9px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .gp-page-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .gp-page-chip {
+      font-size: 10px;
+      padding: 2px 8px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--text-primary);
+    }
+
+    .gp-page .options-card {
+      margin-top: 0;
+    }
   </style>
 </head>
 
@@ -453,7 +505,7 @@
         <div class="logo-dot" id="logoDot"></div>
         <span class="title">GeoVitals</span>
       </div>
-      <span class="version">v1.1.7</span>
+      <span class="version">v1.2.0</span>
     </div>
 
     <div class="toggle-area">
@@ -488,6 +540,20 @@
     <!-- Options card -->
     <div class="options-card">
       <div class="options-card-label" id="optionsLink">⚙ Options</div>
+    </div>
+
+    <!-- GeoPilot AI assistant -->
+    <div class="options-card gp-launch" id="gpOpen" role="button" tabindex="0">
+      <div class="options-card-label">✦ Ask GeoPilot (AI)</div>
+    </div>
+
+    <!-- Countries mentioned on the current page -->
+    <div class="gp-page" id="gpPage" hidden>
+      <div class="gp-page-label">On this page</div>
+      <div class="gp-page-list" id="gpPageList"></div>
+      <div class="options-card gp-launch" id="gpPageBrief" role="button" tabindex="0">
+        <div class="options-card-label">✦ Brief me on these countries</div>
+      </div>
     </div>
 
     <!-- Last hovered country -->

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GeoPilot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap"
+    rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131a;
+      --border: #1e1e2e;
+      --accent-on: #00e5a0;
+      --accent-off: #ff4d6d;
+      --text-primary: #f0f0f5;
+      --text-muted: #b4b4f9;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { background: var(--bg); font-family: 'DM Mono', monospace; color: var(--text-primary); }
+    [hidden] { display: none !important; }
+    .title { font-family: 'Syne', sans-serif; font-size: 21px; font-weight: 700; }
+
+    .gp-view { display: flex; flex-direction: column; height: 100vh; padding: 14px; }
+    .gp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .gp-btn { background: none; border: 1px solid var(--border); color: var(--text-muted); font: inherit; font-size: 15px; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+    .gp-btn:hover:not(:disabled) { color: var(--text-primary); border-color: var(--accent-on); }
+    .gp-btn:disabled { opacity: .4; cursor: default; }
+    .gp-modes { display: flex; gap: 6px; margin-bottom: 10px; }
+    .gp-modes button { background: none; border: 1px solid var(--border); color: var(--text-muted); font: inherit; font-size: 15px; padding: 3px 9px; border-radius: 999px; cursor: pointer; }
+    .gp-modes button[aria-checked="true"] { color: var(--accent-on); border-color: var(--accent-on); }
+
+    .gp-pins { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 15px; color: var(--text-muted); }
+    .gp-pin { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 999px; padding: 2px 4px 2px 8px; color: var(--text-primary); }
+    .gp-pin button { background: none; border: 0; color: var(--text-muted); font: inherit; cursor: pointer; padding: 0 3px; }
+    .gp-pin button:hover { color: var(--accent-off); }
+
+    .gp-msgs { flex: 1; overflow-y: auto; user-select: text; font-size: 14px; line-height: 1.55; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; scrollbar-gutter: stable; }
+    .gp-msgs::-webkit-scrollbar { width: 6px; }
+    .gp-intro { color: var(--accent-on); font-size: 15px; }
+    .gp-note { color: var(--text-primary); font-size: 14px; }
+    .gp-chip { text-align: left; background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); font: inherit; font-size: 14px; padding: 7px 9px; border-radius: 8px; cursor: pointer; }
+    .gp-chip:hover { color: var(--text-primary); border-color: var(--accent-on); }
+    .gp-msg { padding: 7px 10px; border-radius: 8px; word-break: break-word; }
+    .gp-user { align-self: flex-end; max-width: 85%; text-align: right; color: var(--accent-on); background: rgba(0, 229, 160, 0.06); white-space: pre-wrap; }
+    .gp-bot { align-self: stretch; text-align: left; padding-left: 0; padding-right: 0; }
+    .gp-bot p { margin: 0 0 6px; }
+    .gp-bot p:last-child { margin-bottom: 0; }
+    .gp-bot ul, .gp-bot ol { margin: 0 0 6px 18px; }
+    .gp-bot a { color: var(--accent-on); }
+    .gp-bot strong { font-weight: 700; }
+    .gp-bot code { background: var(--surface); padding: 0 3px; border-radius: 3px; }
+    .gp-bot hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
+    .gp-h { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px; margin-top: 4px; }
+    .gp-err { color: var(--accent-off); font-size: 12px; }
+    .gp-status { min-height: 14px; margin-top: 6px; color: var(--text-muted); font-size: 12px; }
+    .gp-disclaimer { color: var(--text-muted); font-size: 11px; opacity: .7; margin: 2px 0 6px; }
+    .gp-form { display: flex; gap: 6px; }
+    .gp-form input { flex: 1; background: var(--surface); border: 1px solid var(--border); color: var(--text-primary); font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; outline: none; }
+    .gp-form input:focus { border-color: var(--accent-on); }
+    .gp-send { background: var(--accent-on); color: #04120c; border: 0; font: inherit; font-size: 15px; font-weight: 600; padding: 0 14px; border-radius: 8px; cursor: pointer; }
+    .gp-stop { background: var(--accent-off); color: #fff; }
+  </style>
+</head>
+
+<body>
+  <div class="gp-view" id="chatView">
+    <div class="gp-head">
+      <span class="title">✦ GeoPilot</span>
+      <button type="button" class="gp-btn" id="gpReset">New chat</button>
+    </div>
+    <div class="gp-modes" role="radiogroup" aria-label="Mode">
+      <button type="button" role="radio" aria-checked="true" data-mode="auto">Auto</button>
+      <button type="button" role="radio" aria-checked="false" data-mode="trip">Trip</button>
+      <button type="button" role="radio" aria-checked="false" data-mode="health">Health</button>
+      <button type="button" role="radio" aria-checked="false" data-mode="data">Data</button>
+    </div>
+    <div class="gp-pins" id="gpPins" hidden></div>
+    <div class="gp-msgs" id="gpMsgs" aria-live="polite"></div>
+    <div class="gp-status" id="gpStatus"></div>
+    <div class="gp-disclaimer">AI-generated; not medical advice. Verify important information.</div>
+    <form class="gp-form" id="gpForm">
+      <input id="gpInput" type="text" maxlength="2000" placeholder="Ask GeoPilot…" aria-label="Message" autocomplete="off" />
+      <button type="submit" class="gp-send" id="gpSend">Send</button>
+      <button type="button" class="gp-send gp-stop" id="gpStop" hidden>Stop</button>
+    </form>
+  </div>
+</body>
+
+</html>
