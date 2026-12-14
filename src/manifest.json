@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "GeoVitals - Country Insights on Hover",
-    "version": "1.1.7",
+    "version": "1.2.0",
     "description": "Hover over any country name for instant demographics, visa requirements, currency rates, news, COVID stats and WHO alerts.",
     "icons": {
         "16": "16.png",
@@ -44,6 +44,10 @@
             "description": "Toggle GeoVitals on or off"
         }
     },
+    "side_panel": {
+        "default_path": "sidepanel.html"
+    },
+    "minimum_chrome_version": "116",
     "options_ui": {
         "page": "options.html",
         "open_in_tab": true
@@ -51,7 +55,8 @@
     "permissions": [
         "storage",
         "tabs",
-        "activeTab"
+        "activeTab",
+        "sidePanel"
     ],
     "host_permissions": [
         "https://disease.sh/*",
@@ -59,6 +64,7 @@
         "https://cdn.jsdelivr.net/*",
         "https://raw.githubusercontent.com/*",
         "https://*.currency-api.pages.dev/*",
-        "https://news.google.com/*"
+        "https://news.google.com/*",
+        "https://geopilot-6gim.onrender.com/*"
     ]
 }

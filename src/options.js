@@ -1,4 +1,4 @@
-// options.js — GeoVitals v1.1.7
+// options.js — GeoVitals v1.2.0
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const showCovidToggle = document.getElementById("showCovid");

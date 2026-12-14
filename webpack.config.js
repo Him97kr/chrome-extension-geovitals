@@ -13,6 +13,7 @@ module.exports = {
         popup: "./src/popup.js",         // React popup
         background: "./src/background.js", // Vanilla JS background script
         content: "./src/content.js",      // Vanilla JS content script
+        sidepanel: "./src/sidepanel.js", // GeoPilot chat (side panel)
         options: "./src/options.js",      // Vanilla JS options script
     },
 
@@ -79,6 +80,11 @@ module.exports = {
         }),
 
         // Copy static files to dist/
+        new HtmlWebpackPlugin({
+            template: "./src/sidepanel.html",
+            filename: "sidepanel.html",
+            chunks: ["sidepanel"],
+        }),
         new CopyWebpackPlugin({
             patterns: [
                 { from: 'src/manifest.json', to: '[name].[ext]' },

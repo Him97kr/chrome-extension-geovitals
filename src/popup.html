@@ -44,6 +44,10 @@
       z-index: 100;
     }
 
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
     .container {
       padding: 20px;
       position: relative;
@@ -54,8 +58,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 20px;
-      padding-bottom: 16px;
+      margin-bottom: 15px;
       border-bottom: 1px solid var(--border);
     }
 
@@ -98,8 +101,8 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 24px 0 20px;
-      gap: 16px;
+      padding-bottom: 10px;
+      gap: 10px;
     }
 
     .toggle-ring {
@@ -255,6 +258,9 @@
     }
 
     .stat-card {
+      display: flex;
+      gap: 5px;
+      align-items: center;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -267,15 +273,14 @@
     }
 
     .stat-label {
-      font-size: 9px;
+      font-size: 10px;
       color: #b4b4f9;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-      margin-bottom: 4px;
     }
 
     .stat-value {
-      font-size: 13px;
+      font-size: 10px;
       font-weight: 500;
       color: var(--text-primary);
     }
@@ -345,7 +350,7 @@
     }
 
     .options-card-label {
-      font-size: 11px;
+      font-size: 10px;
       color: var(--text-muted);
       text-transform: uppercase;
       display: flex;
@@ -442,6 +447,24 @@
     .footer {
       animation-delay: 0.14s;
     }
+
+    /* GeoPilot launcher */
+    .gp-ai-btn{ margin-top: 8px; }
+    .gp-quick { display: flex; gap: 8px; margin-top: 8px; }
+    .gp-quick-btn { 
+      background: var(--surface);
+      border: 1px solid rgba(0, 229, 160, 0.15);
+      border-radius: 8px;
+      width: 100%;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+      text-decoration: none;
+      display: block;
+    }
+    .gp-quick-btn:hover { color: var(--accent-off); border-color: rgba(0, 229, 160, 0.4);}
+    .gp-quick-btn .options-card-label { color: var(--accent-on); }
+    [hidden] { display: none !important; }
   </style>
 </head>
 
@@ -453,7 +476,7 @@
         <div class="logo-dot" id="logoDot"></div>
         <span class="title">GeoVitals</span>
       </div>
-      <span class="version">v1.1.7</span>
+      <span class="version">v1.2.0</span>
     </div>
 
     <div class="toggle-area">
@@ -470,7 +493,6 @@
         </button>
       </div>
       <div class="status-label" id="statusLabel">ACTIVE</div>
-      <div class="status-sub" id="statusSub">Extension is running</div>
     </div>
 
     <!-- Session + Status -->
@@ -490,6 +512,11 @@
       <div class="options-card-label" id="optionsLink">⚙ Options</div>
     </div>
 
+    <!-- GeoPilot AI assistant -->
+    <div class="gp-quick-btn gp-ai-btn" id="gpOpen" role="button" tabindex="0">
+      <div class="options-card-label">✦ Ask GeoPilot (AI)</div>
+    </div>
+
     <!-- Last hovered country -->
     <div class="last-country" id="lastCountryCard">
       <div class="last-country-label">Last Country</div>
@@ -497,6 +524,16 @@
         <span class="last-country-empty">Hover a country to see data</span>
       </div>
       <div class="last-country-meta" id="lastCountryMeta"></div>
+    </div>
+
+    <!-- GeoPilot quick asks for the last hovered country -->
+    <div id="gpQuick" class="gp-quick" hidden>
+      <div class="gp-quick-btn" id="gpTrip" role="button" tabindex="0">
+        <div class="options-card-label" id="gpTripLabel">✈ Trip brief</div>
+      </div>
+      <div class="gp-quick-btn" id="gpHealth" role="button" tabindex="0">
+        <div class="options-card-label" id="gpHealthLabel">🩺 Health risk</div>
+      </div>
     </div>
 
     <!-- Keyboard shortcut hint -->

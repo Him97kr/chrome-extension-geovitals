@@ -1,9 +1,8 @@
-// popup.js — GeoVitals v1.1.7
+// popup.js — GeoVitals v1.2.0
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const toggleBtn = document.getElementById("toggleBtn");
 const statusLabel = document.getElementById("statusLabel");
-const statusSub = document.getElementById("statusSub");
 const statusText = document.getElementById("statusText");
 const logoDot = document.getElementById("logoDot");
 const ringProgress = document.getElementById("ringProgress");
@@ -30,6 +29,7 @@ chrome.storage.sync.get(
     updateUI(isEnabled);
     startSessionTimer();
     renderLastCountry(result.lastCountry || null);
+    updateGeoPilotQuick(result.lastCountry || null);
   }
 );
 
@@ -67,7 +67,6 @@ function updateUI(enabled) {
     logoDot.classList.remove("off");
     ringProgress.classList.remove("off");
     statusLabel.textContent = "ACTIVE";
-    statusSub.textContent = "Extension is running";
     statusText.textContent = "Enabled";
     statCard1.classList.add("active");
     statCard2.classList.add("active");
@@ -78,7 +77,6 @@ function updateUI(enabled) {
     logoDot.classList.add("off");
     ringProgress.classList.add("off");
     statusLabel.textContent = "PAUSED";
-    statusSub.textContent = "Extension is disabled";
     statusText.textContent = "Disabled";
     statCard1.classList.remove("active");
     statCard2.classList.remove("active");
@@ -135,6 +133,7 @@ function renderLastCountry(country) {
 chrome.storage.onChanged.addListener((changes) => {
   if (changes.lastCountry) {
     renderLastCountry(changes.lastCountry.newValue);
+    updateGeoPilotQuick(changes.lastCountry.newValue);
   }
 });
 
@@ -153,4 +152,40 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       currentTab.textContent = "active tab";
     }
   }
+});
+
+// ── GeoPilot: open the side panel, quick asks for the last hovered country ───
+const gpOpen = document.getElementById("gpOpen");
+const gpQuick = document.getElementById("gpQuick");
+let activeTabId = null;
+
+// Opening the side panel must happen synchronously inside the click, so the tab id is cached up front.
+chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+  if (tabs[0]) activeTabId = tabs[0].id;
+});
+
+function openGeoPilotPanel() {
+  if (chrome.sidePanel && chrome.sidePanel.open && activeTabId != null) {
+    chrome.sidePanel.open({ tabId: activeTabId }).catch(() => { });
+  } else {
+    chrome.tabs.create({ url: chrome.runtime.getURL("sidepanel.html") });
+  }
+}
+
+function updateGeoPilotQuick(country) {
+  const name = country && country.countryName;
+  gpQuick.hidden = !name;
+  if (!name) return;
+}
+
+gpOpen.addEventListener("click", () => {
+  openGeoPilotPanel();
+  window.close();
+});
+
+["trip", "health"].forEach((kind) => {
+  document.getElementById(kind === "trip" ? "gpTrip" : "gpHealth").addEventListener("click", () => {
+    openGeoPilotPanel();
+    chrome.runtime.sendMessage({ action: "gpAskLast", kind }, () => window.close());
+  });
 });

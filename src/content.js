@@ -162,7 +162,7 @@
       .cei-flag { font-size: 22px; font-weight: 600; }
 
       .cei-body { 
-        height: 55vh;
+        height: 40vh;
         overflow-y: auto;
         scrollbar-width: none;
         padding: 14px 16px; 
@@ -358,6 +358,28 @@
       }
       @keyframes cei-spin { to { transform: rotate(360deg); } }
 
+      .cei-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding: 8px 16px;
+        border-top: 1px solid #1a1a2e;
+      }
+      .cei-action {
+        background: rgba(0,229,160,0.06);
+        border: 1px solid rgba(0,229,160,0.25);
+        color: #00e5a0;
+        font: inherit;
+        font-size: 10px;
+        letter-spacing: 0.04em;
+        padding: 4px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      .cei-action:hover { background: rgba(0,229,160,0.16); }
+      .cei-action.secondary { color: #b4b4f9; border-color: #2a2a3e; background: none; }
+      .cei-action.secondary:hover { background: rgba(180,180,249,0.1); }
       .cei-footer {
         padding: 8px 16px 10px;
         border-top: 1px solid #1a1a2e;
@@ -726,6 +748,13 @@
 
       </div>
 
+      <div class="cei-actions">
+        <button class="cei-action" data-gp="trip">✈ Trip brief</button>
+        <button class="cei-action" data-gp="health">🩺 Health risk</button>
+        ${outbreaks?.length && settings.showWHO ? `<button class="cei-action" data-gp="outbreak">🔬 Outbreak Reasons</button>` : ""}
+        <button class="cei-action secondary" data-gp="pin">📌 Pin</button>
+      </div>
+
       <div class="cei-footer" style="display:flex;justify-content:space-between;align-items:center;">
         <a href="https://him97kr.github.io/geoquery-dashboard/?redirect=/country/${demo?.countryCode || ''}"
            target="_blank"
@@ -741,11 +770,94 @@
       </div>
     `;
 
+    wireGeoPilotActions({ countryName, demo, covid, outbreaks, visa, news });
+
     // Wire up "Change passport" link inside tooltip
     tooltip.querySelector("[data-action='change-passport']")?.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       chrome.runtime.sendMessage({ action: "openOptionsPage" });
+    });
+  }
+
+  // ─── GeoPilot actions (tooltip chips) ────────────────────────────────────────
+  const GP_MAX_PINS = 4;
+  const trunc = (t, n) => (t && t.length > n ? t.slice(0, n - 1) + "…" : t || "");
+
+  function buildClientData({ countryName, demo, covid, outbreaks, visa, news }) {
+    const d = { country: countryName };
+    if (demo?.capital) d.capital = demo.capital;
+    if (demo?.population != null) d.population = demo.population;
+    if (visa && visa.access && visa.access !== "home") d.visa = trunc(`${visa.access}${visa.dur ? ` (${visa.dur} days)` : ""}`, 60);
+    if (covid?.cases != null) d.covid = { cases: covid.cases, deaths: covid.deaths };
+    if (outbreaks?.length) d.who_alerts = outbreaks.slice(0, 3).map((o) => trunc(o.title, 100));
+    if (news?.length) d.news = news.slice(0, 3).map((n) => trunc(n.title, 100));
+    // Keep it small — the agent only reads a bounded amount of client data.
+    if (JSON.stringify(d).length > 1500) delete d.news;
+    if (JSON.stringify(d).length > 1500) d.who_alerts = (d.who_alerts || []).slice(0, 1);
+    return d;
+  }
+
+  function wireGeoPilotActions(info) {
+    const { countryName, outbreaks } = info;
+    const passport = settings.baseCountryName;
+    const prompts = {
+      trip: {
+        mode: "trip",
+        message: `Give me a travel brief for ${countryName}: best time to visit, entry requirements${passport ? ` for a traveller with a passport from ${passport}` : ""}, health precautions, and a suggested 5-day outline.`,
+      },
+      health: {
+        mode: "health",
+        message: `What is the current health risk for travellers in ${countryName}? Check WHO outbreak news and recent data.`,
+      },
+      outbreak: {
+        mode: "health",
+        message: `Why is there an active outbreak in ${countryName}? Latest WHO alert: "${trunc(outbreaks?.[0]?.title, 120)}". Look for possible causes using recent research and public sequence data.`,
+      },
+    };
+
+    tooltip.querySelectorAll("[data-gp]").forEach((btn) => {
+      const kind = btn.dataset.gp;
+      const original = btn.textContent;
+      const flash = (text) => {
+        btn.textContent = text;
+        setTimeout(() => { btn.textContent = original; if (kind === "pin") refreshPinLabel(btn, countryName); }, 1600);
+      };
+
+      if (kind === "pin") {
+        refreshPinLabel(btn, countryName);
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          chrome.storage.local.get("gpPins", ({ gpPins }) => {
+            let pins = Array.isArray(gpPins) ? gpPins : [];
+            if (pins.includes(countryName)) pins = pins.filter((c) => c !== countryName);
+            else if (pins.length >= GP_MAX_PINS) { flash(`Max ${GP_MAX_PINS} pins`); return; }
+            else pins = [...pins, countryName];
+            chrome.storage.local.set({ gpPins: pins }, () => refreshPinLabel(btn, countryName));
+          });
+        });
+        return;
+      }
+
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const { message, mode } = prompts[kind];
+        btn.disabled = true;
+        chrome.runtime.sendMessage(
+          { action: "gpAsk", message, mode, clientData: buildClientData(info) },
+          (res) => {
+            btn.disabled = false;
+            if (chrome.runtime.lastError) { flash("Reload page"); return; }
+            flash(res?.busy ? "GeoPilot is busy" : "Opened in panel ✓");
+          }
+        );
+      });
+    });
+  }
+
+  function refreshPinLabel(btn, countryName) {
+    chrome.storage.local.get("gpPins", ({ gpPins }) => {
+      btn.textContent = Array.isArray(gpPins) && gpPins.includes(countryName) ? "📌 Pinned ✓" : "📌 Pin";
     });
   }
 
