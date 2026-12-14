@@ -30,6 +30,7 @@ chrome.storage.sync.get(
     updateUI(isEnabled);
     startSessionTimer();
     renderLastCountry(result.lastCountry || null);
+    updateGeoPilotQuick(result.lastCountry || null);
   }
 );
 
@@ -135,6 +136,7 @@ function renderLastCountry(country) {
 chrome.storage.onChanged.addListener((changes) => {
   if (changes.lastCountry) {
     renderLastCountry(changes.lastCountry.newValue);
+    updateGeoPilotQuick(changes.lastCountry.newValue);
   }
 });
 
@@ -155,30 +157,14 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
   }
 });
 
-// ── GeoPilot: open the side panel, "On this page" brief ──────────────────────
+// ── GeoPilot: open the side panel, quick asks for the last hovered country ───
 const gpOpen = document.getElementById("gpOpen");
-const gpPage = document.getElementById("gpPage");
-const gpPageList = document.getElementById("gpPageList");
-const gpPageBrief = document.getElementById("gpPageBrief");
+const gpQuick = document.getElementById("gpQuick");
 let activeTabId = null;
-let pageInfo = null;
 
 // Opening the side panel must happen synchronously inside the click, so the tab id is cached up front.
 chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-  const tab = tabs[0];
-  if (!tab) return;
-  activeTabId = tab.id;
-  chrome.tabs.sendMessage(tab.id, { action: "getPageCountries" }, (res) => {
-    if (chrome.runtime.lastError || !res || !res.countries || !res.countries.length) return;
-    pageInfo = res;
-    res.countries.slice(0, 6).forEach((c) => {
-      const chip = document.createElement("span");
-      chip.className = "gp-page-chip";
-      chip.textContent = c.name;
-      gpPageList.appendChild(chip);
-    });
-    gpPage.hidden = false;
-  });
+  if (tabs[0]) activeTabId = tabs[0].id;
 });
 
 function openGeoPilotPanel() {
@@ -189,22 +175,22 @@ function openGeoPilotPanel() {
   }
 }
 
+function updateGeoPilotQuick(country) {
+  const name = country && country.countryName;
+  gpQuick.hidden = !name;
+  if (!name) return;
+  document.getElementById("gpTripLabel").textContent = `✈ Trip brief: ${name}`;
+  document.getElementById("gpHealthLabel").textContent = `🩺 Health risk: ${name}`;
+}
+
 gpOpen.addEventListener("click", () => {
   openGeoPilotPanel();
   window.close();
 });
 
-gpPageBrief.addEventListener("click", () => {
-  if (!pageInfo) return;
-  openGeoPilotPanel();
-  const names = pageInfo.countries.slice(0, 5).map((c) => c.name);
-  chrome.runtime.sendMessage(
-    {
-      action: "gpAsk",
-      message: `This page (${pageInfo.host}) mentions ${names.join(", ")}. Give me a short travel and health brief for each, and flag any active WHO outbreak alerts.`,
-      mode: "auto",
-      clientData: { page_host: pageInfo.host, countries_on_page: names },
-    },
-    () => window.close()
-  );
+["trip", "health"].forEach((kind) => {
+  document.getElementById(kind === "trip" ? "gpTrip" : "gpHealth").addEventListener("click", () => {
+    openGeoPilotPanel();
+    chrome.runtime.sendMessage({ action: "gpAskLast", kind }, () => window.close());
+  });
 });

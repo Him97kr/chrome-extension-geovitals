@@ -448,52 +448,10 @@
     }
 
     /* GeoPilot launcher */
-    .gp-launch {
-      cursor: pointer;
-    }
-
-    .gp-launch .options-card-label {
-      color: var(--accent-on);
-    }
-
-    [hidden] {
-      display: none !important;
-    }
-
-    .gp-page {
-      margin-top: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-
-    .gp-page-label {
-      font-size: 9px;
-      letter-spacing: .1em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      margin-bottom: 6px;
-    }
-
-    .gp-page-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin-bottom: 8px;
-    }
-
-    .gp-page-chip {
-      font-size: 10px;
-      padding: 2px 8px;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      color: var(--text-primary);
-    }
-
-    .gp-page .options-card {
-      margin-top: 0;
-    }
+    .gp-launch { cursor: pointer; }
+    .gp-quick .options-card:first-child { margin-top: 8px; }
+    .gp-launch .options-card-label { color: var(--accent-on); }
+    [hidden] { display: none !important; }
   </style>
 </head>
 
@@ -547,15 +505,6 @@
       <div class="options-card-label">✦ Ask GeoPilot (AI)</div>
     </div>
 
-    <!-- Countries mentioned on the current page -->
-    <div class="gp-page" id="gpPage" hidden>
-      <div class="gp-page-label">On this page</div>
-      <div class="gp-page-list" id="gpPageList"></div>
-      <div class="options-card gp-launch" id="gpPageBrief" role="button" tabindex="0">
-        <div class="options-card-label">✦ Brief me on these countries</div>
-      </div>
-    </div>
-
     <!-- Last hovered country -->
     <div class="last-country" id="lastCountryCard">
       <div class="last-country-label">Last Country</div>
@@ -563,6 +512,16 @@
         <span class="last-country-empty">Hover a country to see data</span>
       </div>
       <div class="last-country-meta" id="lastCountryMeta"></div>
+    </div>
+
+    <!-- GeoPilot quick asks for the last hovered country -->
+    <div id="gpQuick" class="gp-quick" hidden>
+      <div class="options-card gp-launch" id="gpTrip" role="button" tabindex="0">
+        <div class="options-card-label" id="gpTripLabel">✈ Trip brief</div>
+      </div>
+      <div class="options-card gp-launch" id="gpHealth" role="button" tabindex="0">
+        <div class="options-card-label" id="gpHealthLabel">🩺 Health risk</div>
+      </div>
     </div>
 
     <!-- Keyboard shortcut hint -->

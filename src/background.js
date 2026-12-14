@@ -794,7 +794,40 @@ async function gpAsk({ message, mode, clientData }) {
   return { ok: true };
 }
 
+// Popup buttons: brief / health risk for the last country the user hovered.
+async function gpAskLast(kind) {
+  const s = await chrome.storage.sync.get(["lastCountry", "baseCountryName"]);
+  const lc = s.lastCountry;
+  if (!lc || !lc.countryName) return { ok: false, empty: true };
+  const c = lc.countryName;
+  const passport = s.baseCountryName;
+  const trunc = (t, n) => (t && t.length > n ? t.slice(0, n - 1) + "…" : t || "");
+
+  const d = { country: c };
+  if (lc.demographics && lc.demographics.capital) d.capital = lc.demographics.capital;
+  if (lc.demographics && lc.demographics.population != null) d.population = lc.demographics.population;
+  if (lc.visa && lc.visa.access && lc.visa.access !== "home") d.visa = trunc(`${lc.visa.access}${lc.visa.dur ? ` (${lc.visa.dur} days)` : ""}`, 60);
+  if (lc.covid && lc.covid.cases != null) d.covid = { cases: lc.covid.cases, deaths: lc.covid.deaths };
+  if (lc.outbreaks && lc.outbreaks.length) d.who_alerts = lc.outbreaks.slice(0, 3).map((o) => trunc(o.title, 100));
+  if (lc.news && lc.news.length) d.news = lc.news.slice(0, 3).map((n) => trunc(n.title, 100));
+  if (JSON.stringify(d).length > 1500) delete d.news;
+  if (JSON.stringify(d).length > 1500) d.who_alerts = (d.who_alerts || []).slice(0, 1);
+
+  if (kind === "health") {
+    return gpAsk({ message: `What is the current health risk for travellers in ${c}? Check WHO outbreak news and recent data.`, mode: "health", clientData: d });
+  }
+  return gpAsk({
+    message: `Give me a travel brief for ${c}: best time to visit, entry requirements${passport ? ` for a traveller with a passport from ${passport}` : ""}, health precautions, and a suggested 5-day outline.`,
+    mode: "trip",
+    clientData: d,
+  });
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.action === "gpAskLast") {
+    gpAskLast(msg.kind).then(sendResponse);
+    return true;
+  }
   if (msg.action === "gpAsk") {
     if (sender.tab) gpOpenPanel(sender.tab); // must run synchronously, inside the user gesture
     gpAsk(msg).then(sendResponse);

@@ -861,21 +861,6 @@
     });
   }
 
-  // Popup asks which countries this page mentions ("On this page" card).
-  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-    if (message.action !== "getPageCountries") return;
-    const counts = {};
-    document.querySelectorAll(".cei-highlight").forEach((el) => {
-      const c = el.dataset.country;
-      if (c) counts[c] = (counts[c] || 0) + 1;
-    });
-    const countries = Object.entries(counts)
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 8);
-    sendResponse({ countries, host: location.hostname.replace(/^www\./, "") });
-  });
-
   function renderError(countryName) {
     if (!tooltip) return;
     tooltip.innerHTML = `
