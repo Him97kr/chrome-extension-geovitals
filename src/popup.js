@@ -3,7 +3,6 @@
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const toggleBtn = document.getElementById("toggleBtn");
 const statusLabel = document.getElementById("statusLabel");
-const statusSub = document.getElementById("statusSub");
 const statusText = document.getElementById("statusText");
 const logoDot = document.getElementById("logoDot");
 const ringProgress = document.getElementById("ringProgress");
@@ -68,7 +67,6 @@ function updateUI(enabled) {
     logoDot.classList.remove("off");
     ringProgress.classList.remove("off");
     statusLabel.textContent = "ACTIVE";
-    statusSub.textContent = "Extension is running";
     statusText.textContent = "Enabled";
     statCard1.classList.add("active");
     statCard2.classList.add("active");
@@ -79,7 +77,6 @@ function updateUI(enabled) {
     logoDot.classList.add("off");
     ringProgress.classList.add("off");
     statusLabel.textContent = "PAUSED";
-    statusSub.textContent = "Extension is disabled";
     statusText.textContent = "Disabled";
     statCard1.classList.remove("active");
     statCard2.classList.remove("active");
@@ -179,8 +176,6 @@ function updateGeoPilotQuick(country) {
   const name = country && country.countryName;
   gpQuick.hidden = !name;
   if (!name) return;
-  document.getElementById("gpTripLabel").textContent = `✈ Trip brief: ${name}`;
-  document.getElementById("gpHealthLabel").textContent = `🩺 Health risk: ${name}`;
 }
 
 gpOpen.addEventListener("click", () => {
