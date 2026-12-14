@@ -162,7 +162,7 @@
       .cei-flag { font-size: 22px; font-weight: 600; }
 
       .cei-body { 
-        height: 55vh;
+        height: 40vh;
         overflow-y: auto;
         scrollbar-width: none;
         padding: 14px 16px; 
@@ -359,9 +359,9 @@
       @keyframes cei-spin { to { transform: rotate(360deg); } }
 
       .cei-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
         padding: 8px 16px;
         border-top: 1px solid #1a1a2e;
       }
@@ -370,9 +370,9 @@
         border: 1px solid rgba(0,229,160,0.25);
         color: #00e5a0;
         font: inherit;
-        font-size: 9px;
+        font-size: 10px;
         letter-spacing: 0.04em;
-        padding: 4px 8px;
+        padding: 4px;
         border-radius: 999px;
         cursor: pointer;
         transition: background 0.15s ease;
@@ -751,7 +751,7 @@
       <div class="cei-actions">
         <button class="cei-action" data-gp="trip">✈ Trip brief</button>
         <button class="cei-action" data-gp="health">🩺 Health risk</button>
-        ${outbreaks?.length && settings.showWHO ? `<button class="cei-action" data-gp="outbreak">🔬 Why the outbreak?</button>` : ""}
+        ${outbreaks?.length && settings.showWHO ? `<button class="cei-action" data-gp="outbreak">🔬 Outbreak Reasons</button>` : ""}
         <button class="cei-action secondary" data-gp="pin">📌 Pin</button>
       </div>
 
