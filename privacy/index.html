@@ -1,53 +1,110 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GeoVitals - Privacy Policy</title>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #333; }
-        h1 { border-bottom: 2px solid #eaecef; padding-bottom: 0.3em; }
-        h2 { margin-top: 1.5em; }
-        ul { padding-left: 20px; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.6;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 0 20px;
+            color: #333;
+        }
+
+        h1 {
+            border-bottom: 2px solid #eaecef;
+            padding-bottom: 0.3em;
+        }
+
+        h2 {
+            margin-top: 1.5em;
+        }
+
+        ul {
+            padding-left: 20px;
+        }
     </style>
 </head>
+
 <body>
     <h1>Privacy Policy for GeoVitals</h1>
-    <p><strong>Effective Date:</strong> June 15, 2026</p>
+    <p><strong>Effective Date:</strong> December 14, 2026</p>
 
-    <p>GeoVitals does not collect, store, or share any personal data.</p>
+    <p>GeoVitals does not track your browsing, run analytics, show ads, or sell data. The country hover card works using
+        only publicly available data sources. The optional <strong>GeoPilot AI assistant</strong> sends the data
+        described below to a server operated by the developer when &mdash; and only when &mdash; you use it.</p>
 
-    <p>The extension does not track browsing history, keystrokes, form data, or any user activity beyond what is described below.</p>
-
-    <h2>Data Fetched</h2>
-    <p>When you hover a country name, the extension fetches publicly available information from the following trusted sources solely to display it in a tooltip:</p>
+    <h2>Hover Card</h2>
+    <p>When you hover a country name, the extension fetches publicly available information solely to display it in a
+        tooltip:</p>
     <ul>
-        <li><strong>jsdelivr CDN</strong> (cdn.jsdelivr.net) — country demographics data, passport visa index, and daily currency exchange rates</li>
-        <li><strong>Google News RSS</strong> (news.google.com) — recent news headlines for the hovered country</li>
-        <li><strong>disease.sh</strong> — COVID-19 statistics</li>
-        <li><strong>World Health Organization</strong> (who.int) — disease outbreak alerts</li>
+        <li><strong>jsdelivr CDN</strong> (cdn.jsdelivr.net) &mdash; country demographics data, passport visa index, and
+            daily currency exchange rates</li>
+        <li><strong>Google News RSS</strong> (news.google.com) &mdash; recent news headlines for the hovered country
+        </li>
+        <li><strong>disease.sh</strong> &mdash; COVID-19 statistics</li>
+        <li><strong>World Health Organization</strong> (who.int) &mdash; disease outbreak alerts</li>
     </ul>
-    <p>All fetched data is cached locally in memory for up to 30 minutes to minimise network requests. No fetched data is stored permanently or transmitted to any server owned by this extension.</p>
+    <p>These requests contain only the country name. Fetched data is cached locally in memory for up to 30 minutes to
+        minimise network requests.</p>
+
+    <h2>GeoPilot AI Assistant (Optional)</h2>
+    <p>GeoPilot is used only if you open the GeoPilot side panel, click a GeoPilot button in a hover card or the popup,
+        or type a message. Nothing is sent to GeoPilot otherwise.</p>
+    <p>When you use it, the extension sends the following to the GeoPilot server
+        (<code>https://geopilot-6gim.onrender.com</code>), which is operated by the developer:</p>
+    <ul>
+        <li>Your message, or the prompt of the button you clicked</li>
+        <li>The country concerned and the information shown in that country's hover card (for example visa status,
+            population, COVID-19 totals, WHO alert titles and news headlines)</li>
+        <li>Your passport country, so that travel answers can be personalised</li>
+    </ul>
+    <p>GeoPilot does not read or send anything else from the pages you visit.</p>
+    <p>The server uses this information to generate an answer. It queries public sources (the GeoQuery API, WHO,
+        PubMed/NCBI, DDBJ and web search) and sends your message and the retrieved results to <strong>Google's Gemini
+            API</strong>. Google processes this data under its Gemini API terms; on the free tier, Google may use inputs
+        and outputs to improve its products. <strong>Please do not enter personal, confidential or sensitive information
+            into GeoPilot.</strong></p>
+    <p>The GeoPilot server keeps conversation context in memory only so that a chat can continue. It does not store
+        chats in a database, and this memory is cleared when the server restarts. Server error logs contain technical
+        information only, and the hosting provider may record standard request information such as IP address and
+        timestamps. GeoPilot applies a per-IP rate limit to prevent abuse.</p>
+    <p>GeoPilot answers are AI-generated and may be wrong. They are not medical, legal or immigration advice. Always
+        confirm visa rules and health guidance with official sources.</p>
 
     <h2>Passport Country Detection</h2>
-    <p>To show visa requirements, the extension reads your browser's accepted languages (via the <code>chrome.i18n.getAcceptLanguages</code> API) to infer your country on first install. This information is stored locally in Chrome's sync storage (<code>chrome.storage.sync</code>) and is only used to determine visa requirements for the hovered country. It is never transmitted to any external server owned by this extension.</p>
+    <p>To show visa requirements, the extension reads your browser's accepted languages (via the
+        <code>chrome.i18n.getAcceptLanguages</code> API) to infer your country on first install. This is stored locally
+        in Chrome's sync storage (<code>chrome.storage.sync</code>) and is used to determine visa requirements and, if
+        you use GeoPilot for a travel question, to personalise the answer as described above.</p>
     <p>You can change or clear your passport country at any time from the Options page.</p>
 
     <h2>Local Storage</h2>
-    <p>The extension stores the following data locally using Chrome's sync storage:</p>
     <ul>
-        <li>Extension enabled/disabled state</li>
-        <li>Your settings (show/hide visa, news, COVID, WHO data)</li>
-        <li>Your passport country (ISO2 code and name)</li>
-        <li>The last hovered country and its data (for display in the popup)</li>
-        <li>Country exclusion list</li>
+        <li><strong>Chrome sync storage:</strong> extension enabled/disabled state, your settings (show/hide visa, news,
+            COVID, WHO data), your passport country (ISO2 code and name), the last hovered country and its data (for
+            display in the popup), and the country exclusion list. This syncs through your Google account only if you
+            have Chrome Sync enabled.</li>
+        <li><strong>Chrome local storage:</strong> the countries you pin in GeoPilot (up to 4).</li>
+        <li><strong>Chrome session storage:</strong> your current GeoPilot conversation. It is cleared when you close
+            the browser, and you can clear it at any time with &ldquo;New chat&rdquo;.</li>
     </ul>
-    <p>This data never leaves your browser except as part of Chrome's standard sync mechanism if you have Chrome Sync enabled.</p>
 
-    <h2>No Third-Party Tracking</h2>
-    <p>No data is ever sent to any third-party server owned by this extension. GeoVitals contains no analytics, no advertising, and no tracking of any kind.</p>
+    <h2>No Tracking or Advertising</h2>
+    <p>GeoVitals contains no analytics, no advertising, and no tracking of any kind. Data is never sold or used for
+        purposes unrelated to the features described above.</p>
+
+    <h2>Changes to This Policy</h2>
+    <p>If this policy changes, the effective date above will be updated.</p>
 
     <h2>Contact</h2>
-    <p>If you have any questions about this privacy policy, please open an issue on the <a href="https://github.com/Him97kr/chrome-extension-geovitals" target="_blank">GitHub repository</a>.</p>
+    <p>If you have any questions about this privacy policy, please open an issue on the <a
+            href="https://github.com/Him97kr/chrome-extension-geovitals" target="_blank" rel="noopener">GitHub
+            repository</a>.</p>
 </body>
+
 </html>
