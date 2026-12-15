@@ -1,6 +1,6 @@
 # 🌍 GeoVitals — Country Insights on Hover
 
-> Hover over any country name on any webpage to instantly see demographics, visa requirements, live currency rates, COVID-19 statistics, WHO disease outbreak alerts, and latest news.
+> Hover over any country name on any webpage to instantly see demographics, visa requirements, live currency rates, COVID-19 statistics, WHO disease outbreak alerts, and latest news — and ask the built-in **GeoPilot AI assistant** for trip briefs, health risk and outbreak insights.
 
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/igkoiddcpkagiijomnmcadchopdnmlje?label=Chrome%20Web%20Store&logo=googlechrome&logoColor=white&color=00e5a0)](https://chromewebstore.google.com/detail/igkoiddcpkagiijomnmcadchopdnmlje)
 
@@ -12,10 +12,13 @@
 
 ## 📸 Screenshots
 
-| Popup | Country Tooltip | Options |
-|---|---|---|
-| ![Popup](public/popup.png) | ![Tooltip](public/tooltip.png) | ![Options](public/options.png) |
+| Popup | Tooltip |
+|---|---|
+| ![Popup](public/popup.png) | ![Tooltip](public/tooltip.png) |
 
+| Sidebar | Options |
+|---|---|
+| ![Sidebar](public/sidebar.png) | ![Options](public/options.png) |
 ---
 
 ## ✨ Features
@@ -32,6 +35,38 @@
 - **Session timer** — tracks how long the extension has been active
 - **30-minute cache** — fast repeated lookups without redundant API calls
 - **Works on any website** — news articles, Wikipedia, research papers, anything
+- **GeoPilot AI assistant (new in v1.2.0)** — see [GeoPilot AI](#-geopilot-ai-assistant) below
+
+---
+
+## 🤖 GeoPilot AI Assistant
+
+GeoPilot is an AI agent ([Him97kr/GeoPilot](https://github.com/Him97kr/GeoPilot), built on Google ADK with a free-tier Gemini model) for trip planning, world-health research and questions about [GeoQuery](https://github.com/Him97kr/geoquery) data. It opens in Chrome's **side panel**, so it stays open while you browse.
+
+**One-click actions in the hover tooltip**
+
+| Button | What it asks |
+|---|---|
+| ✈ **Trip brief** | Best time to visit, entry requirements for your passport, health precautions, 5-day outline |
+| 🩺 **Health risk** | Current health risk for travellers — WHO outbreak news and recent data |
+| 🔬 **Outbreak Reasons** | Possible causes of the active WHO outbreak, using recent research (PubMed) and public sequence data (GenBank, DDBJ). Shown only when WHO has an alert for that country |
+| 📌 **Pin** | Pin up to 4 countries to compare them in the side panel |
+
+Each button sends the country you hovered plus what the tooltip is showing (visa status, COVID totals, WHO alert titles, headlines), so answers start with the right context and are personalised to your passport country.
+
+**Popup**
+- **✦ Ask GeoPilot** opens the side panel
+- After you hover a country, **Trip brief** and **Health risk** buttons for that country appear below the *Last Country* card
+
+**Side panel**
+- Modes: **Auto**, **Trip**, **Health**, **Data**
+- Streaming answers with live status, a Stop button and **New chat**
+- **Compare** — appears when two or more countries are pinned
+- The reply keeps arriving (and is saved for the session) even if you close the popup mid-answer
+
+> ⚠️ GeoPilot answers are AI-generated and are **not medical, legal or immigration advice**. Confirm visa rules and health guidance with official sources. The agent runs on a free tier, so the first message after idle can take ~30 seconds, and heavy use may hit rate limits.
+
+**Privacy:** nothing is sent to GeoPilot until you click a GeoPilot button or send a chat message. See [Privacy](#-privacy-policy).
 
 ---
 
@@ -54,11 +89,13 @@ npm install
 # Build
 npm run build
 
-# Load in Chrome
+# Load in Chrome (version 116 or newer)
 # → chrome://extensions
 # → Enable Developer Mode
 # → Load unpacked → select dist/ folder
 ```
+
+**Running GeoPilot locally (optional):** the agent URL is the `GEOPILOT_URL` constant in `src/background.js`. To test against a local agent, change it to your local address (for example `http://localhost:8081`) and add that origin to `host_permissions` in `src/manifest.json`. Revert both before publishing.
 
 ---
 
@@ -90,7 +127,7 @@ Access via the **⚙ Options** link in the popup. All settings save automaticall
 
 ## 🌐 Data Sources
 
-All APIs are **free** and require **no API key**.
+All APIs are **free** and require **no API key** in the extension.
 
 | API | Data |
 |---|---|
@@ -100,6 +137,7 @@ All APIs are **free** and require **no API key**.
 | [Google News RSS](https://news.google.com) | Recent headlines, localized to passport country |
 | [disease.sh](https://disease.sh) | COVID-19 total cases and deaths |
 | [WHO Outbreak News](https://www.who.int) | Disease outbreak alerts |
+| [GeoPilot agent](https://github.com/Him97kr/GeoPilot) *(optional, v1.2.0)* | AI answers — uses GeoQuery, WHO, PubMed/NCBI, DDBJ and web search, powered by Google Gemini |
 
 ---
 
@@ -112,8 +150,12 @@ chrome-extension-geovitals/
 │   ├── popup.html          # Popup HTML template
 │   ├── options.js          # Vanilla JS options page
 │   ├── options.html        # Options HTML template
-│   ├── background.js       # Service worker — API fetching & caching
-│   ├── content.js          # Content script — highlights & tooltip
+│   ├── background.js       # Service worker — API fetching & caching, GeoPilot streaming
+│   ├── content.js          # Content script — highlights, tooltip & GeoPilot buttons
+│   ├── sidepanel.html      # GeoPilot side panel page
+│   ├── sidepanel.js        # Side panel entry
+│   ├── geopilot-chat.js    # Chat UI (messages, modes, pins, compare)
+│   ├── geopilot-md.js      # Safe markdown renderer (no innerHTML)
 │   ├── manifest.json       # Chrome extension manifest v3
 │   ├── 16.png              # Extension icons
 │   ├── 32.png
@@ -150,7 +192,14 @@ Tooltip renders
   → 5 recent news headlines
   → COVID-19 total cases and deaths
   → WHO outbreak alerts
+  → GeoPilot buttons (Trip brief / Health risk / Outbreak Reasons / Pin)
   → Link to GeoQuery Dashboard for full analytics
+
+User clicks a GeoPilot button
+  → Content script sends { prompt, mode, tooltip data } to the background worker
+  → Background opens the side panel and streams the answer (SSE) from the GeoPilot agent
+  → Conversation is kept in chrome.storage.session; the side panel renders it live
+  → Repeating the same question reopens the existing answer instead of calling the agent again
 ```
 
 ---
@@ -159,10 +208,11 @@ Tooltip renders
 
 | Permission | Reason |
 |---|---|
-| `storage` | Save toggle state, settings and last viewed country |
-| `tabs` | Show current tab hostname in popup; notify tabs on settings change |
+| `storage` | Save toggle state, settings, last viewed country, pinned countries and the current GeoPilot chat |
+| `tabs` | Show current tab hostname in popup; notify tabs on settings change; open the side panel for the active tab |
 | `activeTab` | Send messages to the active page |
-| `host_permissions` | Fetch data from REST Countries, disease.sh, WHO, jsdelivr CDN, Google News |
+| `sidePanel` | Show the GeoPilot chat in Chrome's side panel (Chrome 116+) |
+| `host_permissions` | Fetch data from REST Countries, disease.sh, WHO, jsdelivr CDN, Google News, and the GeoPilot agent (`geopilot-6gim.onrender.com`) |
 
 ---
 
@@ -170,7 +220,9 @@ Tooltip renders
 
 | Technology | Usage |
 |---|---|
-| Vanilla JS | Popup, options page, content script, background service worker |
+| Vanilla JS | Popup, options page, content script, background service worker, side panel |
+| Chrome Side Panel API | GeoPilot chat (Chrome 116+) |
+| [GeoPilot](https://github.com/Him97kr/GeoPilot) | AI agent — Google ADK, FastAPI, free-tier Gemini |
 | Webpack 5 | Bundler — keeps background/content scripts separate |
 | Babel | Modern JS transpilation |
 | Chrome Manifest V3 | Extension platform |
@@ -178,6 +230,15 @@ Tooltip renders
 ---
 
 ## 📦 Changelog
+
+### v1.2.0
+- ✅ **GeoPilot AI assistant** — chat in Chrome's side panel for trip planning, world-health research and country data
+- ✅ **Tooltip actions** — ✈ Trip brief, 🩺 Health risk, 🔬 Outbreak Reasons (when WHO has an alert) and 📌 Pin, using the country and tooltip data you are looking at
+- ✅ **Popup shortcuts** — Trip brief and Health risk buttons for the last hovered country, shown with the *Last Country* card
+- ✅ **Pin & compare** — pin up to 4 countries and compare them in the side panel
+- ✅ Answers stream live and continue even if the popup is closed; repeated questions reuse the existing answer
+- ✅ New permission `sidePanel` and GeoPilot host permission; requires Chrome 116 or newer
+- ✅ Updated [privacy policy](https://him97kr.github.io/chrome-extension-geovitals/privacy/)
 
 ### v1.1.7
 - ✅ Fallback urls for fetching data from raw.githubusercontent.com
@@ -220,6 +281,7 @@ Tooltip renders
 |---|---|
 | [GeoQuery Dashboard](https://github.com/Him97kr/geoquery-dashboard) | Full country analytics dashboard — React + Redux + D3.js |
 | [GeoQuery API](https://github.com/Him97kr/geoquery) | GraphQL API in Go powering the dashboard |
+| [GeoPilot](https://github.com/Him97kr/GeoPilot) | Google ADK AI agent behind the GeoPilot assistant in this extension and the dashboard |
 | [World Population Dashboard](https://github.com/Him97kr/world-population-dashboard) | D3.js population visualisation |
 
 ---
@@ -242,12 +304,15 @@ Tooltip renders
 - [World Health Organization](https://www.who.int) for outbreak news
 - [fawazahmed0 Currency API](https://github.com/fawazahmed0/exchange-api) for daily exchange rates
 - [Google News](https://news.google.com) for country news headlines
+- [Google ADK](https://google.github.io/adk-docs/) and Gemini for the GeoPilot agent; [NCBI](https://www.ncbi.nlm.nih.gov) (PubMed, GenBank) and [DDBJ](https://www.ddbj.nig.ac.jp) for research and sequence data
 
 ---
 
 ## 🛡️ Privacy Policy
 
 - Link: [Privacy Policy](https://him97kr.github.io/chrome-extension-geovitals/privacy/)
+
+In short: the hover card uses only public data sources and the country name you hover. The optional GeoPilot assistant sends your message, the selected country, the tooltip data shown for it and your passport country to the GeoPilot server (which uses Google Gemini) **only when you click a GeoPilot button or send a message**. No analytics, ads or tracking. Don't enter personal or confidential information into the chat.
 
 ---
 
